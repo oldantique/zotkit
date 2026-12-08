@@ -1,13 +1,16 @@
 # Development context (for agent sessions in this repo)
 
 This file is for AI-assisted *development* sessions on zotkit itself. If you are an
-agent helping a user *use* zotkit on their library, read [AGENTS.md](AGENTS.md) instead.
+agent helping a user *use* zotkit on their library, read [README.md](README.md)
+(installation and configuration) and [skills/zotkit/SKILL.md](skills/zotkit/SKILL.md)
+(commands and safety rules) instead.
 
 ## Scope
 
 This repository contains the Python package only: a headless command-line tool and
 library for the Zotero Web API and WebDAV. The Zotero Reader plugin that was once here
-moved out (ADR-0003) and is no longer maintained or linked (ADR-0006); it is out of scope.
+moved to its own repository in 2026-07 and is not maintained; it is out of scope, and the
+decision records about it are in the git history.
 The data conventions (version of record, abstract-source stamp) are documented in the
 README. Keep the documentation and the code consistent with it.
 
@@ -90,8 +93,10 @@ schema, then raise the constant in a release.
 - `docs/webdav-format.md`: the WebDAV attachment format, derived by observation. It is
   one of the repository's main features; update it whenever the upload or download code
   changes.
-- `docs/adr/`: architecture decisions. A structural change gets a new numbered ADR; an
-  existing ADR is a record, and only its `Status:` line changes when it is superseded.
+- `docs/adr/`: the two design decisions that the code refers to, ADR-0004 (listing
+  cache) and ADR-0005 (journal abbreviations). An ADR is a record: when it is
+  superseded, only its `Status:` line changes. Write a new one only for a decision that
+  the code must cite.
 - `zotkit/metadata.py`: fetchers that turn an identifier into item JSON (arXiv,
   CrossRef, DataCite) and the open-access lookup and download (Unpaywall). All request
   pacing is in its `_get` (one interval per host); never add delays or retry logic in
