@@ -1,23 +1,23 @@
 # Optional tag conventions, enforced in code by `zotkit create` / `zotkit tag` /
-# `zotkit lint`. Place as "conventions.toml" next to your .env (or in
-# ~/.config/zotkit/, or point $ZOTKIT_CONVENTIONS at it). Without this file,
+# `zotkit lint`. Save the file as "conventions.toml" next to your .env (or in
+# ~/.config/zotkit/, or set $ZOTKIT_CONVENTIONS to its path). Without this file,
 # tags are unrestricted.
 #
-# The design idea (works well with LLM agents managing your library):
-#   - collections = shallow skeleton, ONE primary home per item
-#   - tags = namespaced cross-cutting facets: "namespace:value",
-#     lowercase-hyphenated, one language
+# The design (it works well when LLM agents manage your library):
+#   - collections form a shallow hierarchy, with one primary collection per item
+#   - tags are namespaced facets that apply across collections: "namespace:value",
+#     lowercase and hyphenated, in one language
 #   - a filter axis (a namespace you filter by) should be exhaustive or absent;
-#     "spotlight" tags may be sparse
+#     sparse tags, which mark only some items, are allowed
 
-# Allowed namespaces; a tag outside these (or with no "ns:" prefix) is rejected.
+# Allowed namespaces; a tag outside these (or without an "ns:" prefix) is rejected.
 namespaces = ["field", "topic", "type", "status", "prio"]
 
-# Every NEW item must carry at least one tag from each of these namespaces.
+# Every new item must carry at least one tag from each of these namespaces.
 require = ["field"]
 
-# Namespaces with a fixed vocabulary — anything else in them is rejected.
-# Namespaces not listed here (e.g. "topic") stay open.
+# Namespaces with a fixed vocabulary; any other value in them is rejected.
+# Namespaces not listed here (e.g. "topic") remain open.
 [closed]
 field = ["physics", "ml", "econ"]
 status = ["to-read", "reading", "read"]

@@ -10,22 +10,23 @@ description: >
 
 # Managing a Zotero library with zotkit
 
-The `zotkit` CLI manages the user's Zotero library headless via the Zotero Web API;
-attachment files go to the user's WebDAV server or Zotero Storage (auto-detected
-from the `.env`). Credentials load from an
-`.env` (`./.env`, `~/.config/zotkit/env`, or `$ZOTKIT_ENV`) — **never cat/echo/print
-the .env, the API key, or the WebDAV password.**
+The `zotkit` CLI manages the user's Zotero library headless through the Zotero Web
+API. Attachment files are stored on the user's WebDAV server or in Zotero Storage,
+which zotkit detects from the `.env`. Credentials are loaded from an
+`.env` (`./.env`, `~/.config/zotkit/env`, or `$ZOTKIT_ENV`). **Never print the .env,
+the API key, or the WebDAV password, whether with cat, echo, or any other command.**
 
 ## Golden rules (writes)
 
-1. **`zotkit backup` before any bulk write** (many items). Single-item ops don't need it.
+1. **`zotkit backup` before any bulk write** (many items). Single-item operations do
+   not need it.
 2. `zotkit create` is **dry-run by default**; inspect the output, then add `--apply`.
-3. Writes sync to zotero.org and all the user's devices — after a big change, tell the
-   user to sync and spot-check on one client.
-4. If a `conventions.toml` is configured, tag rules are **enforced in code** —
-   `zotkit create`/`zotkit tag` reject violations. Check candidates offline with
+3. Writes sync to zotero.org and to all of the user's devices. After a large change,
+   tell the user to sync and to spot-check the result on one client.
+4. If a `conventions.toml` is configured, tag rules are **enforced in code**:
+   `zotkit create`/`zotkit tag` reject violations. Check candidate tags offline with
    `zotkit lint <tag>…`, and **reuse existing tags** (visible in `zotkit find` output)
-   instead of coining near-synonyms.
+   instead of creating near-synonyms.
 
 ## Recipes
 
@@ -138,7 +139,7 @@ zotkit create --doi 10.21468/SciPostPhys.2.1.003 --oa-pdf            # dry run: 
 #   --oa-pdf takes ONLY Unpaywall's best open-access PDF. If a download is refused
 #   (403, rate limit, bot wall / captcha / login page) it prints `STOPPED`, makes
 #   no further attempts at that host in the run (other hosts go on), and exits 1. Do NOT retry, try another URL, or fetch
-#   the paper yourself — report it; the owner files a full-text request instead.
+#   the paper yourself — report it to the user.
 #   Without --oa-pdf, attach a PDF manually afterwards;
 #   a DOI CrossRef doesn't know is looked up at DataCite (theses, datasets,
 #   software); unknown types, and DOIs in neither registry (e.g. CNKI), error
@@ -251,8 +252,9 @@ Item JSON for `zotkit create` (one object per paper):
   "collection":"Algorithms","file_path":"/abs/paper.pdf"}]
 ```
 
-`collection` = exact name, or `"Parent :: Child"` for subcollections. For Chinese-name
-authors put the full name in `lastName` and leave `firstName` empty.
+`collection` is the exact collection name, or `"Parent :: Child"` for subcollections.
+For authors with Chinese names, put the full name in `lastName` and leave `firstName`
+empty.
 
 ## From Python
 
@@ -262,10 +264,10 @@ z = Zot()   # .find / .create_items / .attach / .fetch / .add_tags
             # .set_status / .move / .backup ; z.z = raw pyzotero client
 ```
 
-For anything not wrapped, use `z.z` (pyzotero): prefer fetch→modify→update per item
-(carries the item version) and keep batches ≤ 50.
+For anything not wrapped, use `z.z` (pyzotero). Prefer fetch→modify→update per item
+(it carries the item version), and keep batches at ≤ 50 items.
 
 ## When something is blocked
 
-If a source is behind a paywall or bot-wall while fetching a paper or metadata,
-**stop and tell the user** — do not attempt to bypass it.
+If a source returns a paywall or an anti-bot page while you fetch a paper or
+metadata, **stop and tell the user**. Do not attempt to bypass it.
