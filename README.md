@@ -316,9 +316,11 @@ stored journalAbbreviation, else stays the full title. `note`,
 `abstract`, `keywords`, `language`, `copyright`, `urldate` and `file` are dropped.
 `note` goes whole because Zotero builds it from Extra, which holds stamps and
 working notes that apsrev would print, and `language` makes apsrev emit
-`\selectlanguage`, which stops a RevTeX document that doesn't load babel. Every
-other field stays as Zotero wrote it. `primaryClass` is not added: items don't
-store the arXiv category.
+`\selectlanguage`, which stops a RevTeX document that doesn't load babel.
+Accented letters in author and editor names are written as TeX accents (`É` →
+`{\'E}`): classic BibTeX works in bytes, and apsrev's initials would otherwise cut
+the letter in half and stop pdfLaTeX. Every other field stays as Zotero wrote it.
+`primaryClass` is not added: items don't store the arXiv category.
 
 `zotkit fetch` still defaults to `./downloads` and prints the absolute path of every
 file it saves. If you omit `--out` while the current directory sits inside a git

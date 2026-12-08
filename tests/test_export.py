@@ -280,3 +280,33 @@ def test_revtex_rule_candidate_never_replaces_the_stored_abbreviation(monkeypatc
                         lambda d: journals.Abbrev("Phys. Rev. Alt.", journals.RULE))
     text, _ = _revtex_export(monkeypatch, {"K1": JsonResponse(PRA, PRA_DATA)}, ["K1"])
     assert "\tjournal = {Phys. Rev. A},\n" in text
+
+
+def test_revtex_accented_names_become_tex_accents(monkeypatch):
+    bib = PRA.replace("Doe, Jane and Roe, Richard",
+                      "Genois, É. and Wałęsa, Lech and Šimić, Öda and 王, 伟")
+    text, _ = _revtex_export(monkeypatch, {"K1": JsonResponse(bib, PRA_DATA)}, ["K1"])
+    assert ("\tauthor = {Genois, {\\'E}. and Wa{\\l}{\\k e}sa, Lech and "
+            "{\\v S}imi{\\'c}, {\\\"O}da and 王, 伟},\n") in text
+    # titles keep Zotero's UTF-8 text; only name fields are rewritten
+    assert "{\\'" not in export._revtex(PRA.replace("An {Example}", "Él"), PRA_DATA)
+
+
+def test_revtex_accented_initial_survives_apsrev(tmp_path):
+    """apsrev4-2 abbreviates given names with byte-based BibTeX: a raw `É`
+    would be cut to an invalid UTF-8 byte. Runs only where TeX is installed."""
+    import shutil
+    import subprocess
+    if not shutil.which("bibtex") or subprocess.run(
+            ["kpsewhich", "apsrev4-2.bst"], capture_output=True).returncode:
+        import pytest
+        pytest.skip("bibtex / apsrev4-2 not installed")
+    bib = PRA.replace("Doe, Jane and Roe, Richard", "Genois, Élodie")
+    (tmp_path / "refs.bib").write_text(export._revtex(bib.strip(), PRA_DATA),
+                                       encoding="utf-8")
+    (tmp_path / "t.aux").write_text(
+        "\\citation{*}\n\\bibstyle{apsrev4-2}\n\\bibdata{refs}\n", encoding="utf-8")
+    subprocess.run(["bibtex", "t"], cwd=tmp_path, capture_output=True)
+    bbl = (tmp_path / "t.bbl").read_bytes()
+    assert b"{\\'E}." in bbl
+    bbl.decode("utf-8")  # no lone byte of a multi-byte character

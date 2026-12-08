@@ -24,12 +24,16 @@ item's arXiv id, writes the abbreviated journal (registered, else stored), and d
 fields that pollute or break the build. `note` goes whole: Zotero builds it from
 Extra, a working field of machine stamps and private notes that apsrev would
 print, and `language` makes apsrev emit `\\selectlanguage`, which stops a
-RevTeX document without babel. Every other field stays as Zotero wrote it.
+RevTeX document without babel. Accented letters in author/editor names are
+written as TeX accents (`{\\'E}`): classic BibTeX is byte-based, so apsrev's
+initials would otherwise cut `É` in half and stop pdfLaTeX on an invalid UTF-8
+byte. Every other field stays as Zotero wrote it.
 """
 from __future__ import annotations
 
 import re
 import sys
+import unicodedata
 
 import httpx
 
@@ -63,6 +67,38 @@ _REVTEX_DROP = frozenset({"note", "abstract", "keywords", "language",
                           "eprint", "archiveprefix"})  # re-added from the item
 _FIELD_NAME = re.compile(r"\s*([A-Za-z][\w-]*)\s*=\s*")
 _SPECIALS = re.compile(r"([&%$#_])")
+_NAME_FIELDS = frozenset({"author", "editor"})
+# combining mark -> TeX accent command (after NFD decomposition)
+_ACCENTS = {"\u0301": "'", "\u0300": "`", "\u0302": "^", "\u0308": '"',
+            "\u0303": "~", "\u0304": "=", "\u0307": ".", "\u030c": "v ",
+            "\u0306": "u ", "\u030b": "H ", "\u0327": "c ", "\u0328": "k ",
+            "\u030a": "r "}
+# letters with no decomposition
+_LETTERS = {"Ł": "\\L", "ł": "\\l", "Ø": "\\O", "ø": "\\o", "ß": "\\ss",
+            "Æ": "\\AE", "æ": "\\ae", "Œ": "\\OE", "œ": "\\oe", "ı": "\\i",
+            "Đ": "\\DJ", "đ": "\\dj", "Þ": "\\TH", "þ": "\\th"}
+
+
+def _tex_letter(ch: str) -> str:
+    """`É` -> `{\\'E}`, `ł` -> `{\\l}`; a character with no TeX form (CJK,
+    Cyrillic, …) is returned unchanged. The outer braces make BibTeX treat it
+    as one letter when it takes initials."""
+    if ch.isascii():
+        return ch
+    if ch in _LETTERS:
+        return "{" + _LETTERS[ch] + "}"
+    base, *marks = unicodedata.normalize("NFD", ch)
+    if not base.isascii() or not base.isalpha() or not marks \
+            or any(m not in _ACCENTS for m in marks):
+        return ch
+    out = base
+    for m in marks:  # "v " etc.: a letter command needs a space before its argument
+        out = "\\" + _ACCENTS[m] + out
+    return "{" + out + "}"
+
+
+def _tex_names(text: str) -> str:
+    return "".join(_tex_letter(c) for c in unicodedata.normalize("NFC", text))
 
 
 def _split_fields(entry: str) -> tuple[str, list[tuple[str, str]], str] | None:
@@ -135,7 +171,9 @@ def _revtex(entry: str, data: dict) -> str:
         if j and j != (data.get("publicationTitle") or "").strip():
             j = _SPECIALS.sub(r"\\\1", j)
             text = f"{lead}journal = {{{j}}},"
-        elif not text.rstrip().endswith(","):
+        elif name in _NAME_FIELDS:
+            text = _tex_names(text)
+        if not text.rstrip().endswith(","):
             text += ","  # a field is about to follow it
         out.append(text)
     aid = _find_arxiv_id(data)

@@ -64,7 +64,8 @@ a release.
   `test_show.py` (one-line format, attachment lines, sanitized errors, --verbose),
   `test_doctor.py` (schema version vs `SCHEMA_BASELINE`: ok / warn / unreachable),
   `test_export.py` (_rekey + provenance header + faked HTTP + `--revtex`
-  cleaning: eprint, journal form, dropped fields, field splitting),
+  cleaning: eprint, journal form, dropped fields, field splitting, TeX
+  accents in names + a real apsrev4-2 initials run, skipped without TeX),
   `test_fetch.py` (attachment-key resolution, why-nothing-saved errors + exit 1),
   `test_oa_pdf.py` (`create --oa-pdf`: Unpaywall lookup shapes, the stop rule —
   one attempt, no retry on 429, a bot wall's HTML is a refusal, a refusal ends
