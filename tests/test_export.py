@@ -272,3 +272,11 @@ def test_revtex_output_parses_back_into_the_same_fields():
     head, fields, tail = export._split_fields(export._revtex(PRA.strip(), PRA_DATA))
     assert head == "@article{doe_example_2020," and tail.strip() == "}"
     assert [n for n, _ in fields][-2:] == ["eprint", "archiveprefix"]
+
+
+def test_revtex_rule_candidate_never_replaces_the_stored_abbreviation(monkeypatch):
+    from zotkit import journals
+    monkeypatch.setattr(journals, "check",
+                        lambda d: journals.Abbrev("Phys. Rev. Alt.", journals.RULE))
+    text, _ = _revtex_export(monkeypatch, {"K1": JsonResponse(PRA, PRA_DATA)}, ["K1"])
+    assert "\tjournal = {Phys. Rev. A},\n" in text

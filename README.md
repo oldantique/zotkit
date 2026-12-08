@@ -311,8 +311,8 @@ when the entries are semantically identical. That's expected, not a bug.
 RevTeX's apsrev4-2). An item with an arXiv id (an `arXiv:` Extra line, archiveID,
 an arxiv.org url, or a `10.48550/arXiv.*` DOI) gets `eprint` and
 `archivePrefix = {arXiv}`, journal articles included, so the style prints
-"arXiv:<id>". `journal` becomes the form `zotkit cite` prints: the registered ISO 4
-abbreviation, else the stored journalAbbreviation, else the full title. `note`,
+"arXiv:<id>". `journal` becomes the registered ISO 4 abbreviation, else the
+stored journalAbbreviation, else stays the full title. `note`,
 `abstract`, `keywords`, `language`, `copyright`, `urldate` and `file` are dropped.
 `note` goes whole because Zotero builds it from Extra, which holds stamps and
 working notes that apsrev would print, and `language` makes apsrev emit

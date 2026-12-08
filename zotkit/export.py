@@ -20,7 +20,7 @@ bibtexparser (an extra dependency, and it reflows the output).
 
 `revtex=True` (`export --revtex`) cleans each entry for a printed reference
 list (checked against apsrev4-2): it adds `eprint`/`archivePrefix` from the
-item's arXiv id, writes the abbreviated journal `zotkit cite` prints, and drops
+item's arXiv id, writes the abbreviated journal (registered, else stored), and drops
 fields that pollute or break the build. `note` goes whole: Zotero builds it from
 Extra, a working field of machine stamps and private notes that apsrev would
 print, and `language` makes apsrev emit `\\selectlanguage`, which stops a
@@ -33,8 +33,7 @@ import sys
 
 import httpx
 
-from . import __version__, metadata
-from .cite import journal as _journal
+from . import __version__, journals, metadata
 from .enrich import _find_arxiv_id
 
 API_ROOT = "https://api.zotero.org"
@@ -106,6 +105,16 @@ def _split_fields(entry: str) -> tuple[str, list[tuple[str, str]], str] | None:
             k += 1
         fields.append((f.group(1).lower(), entry[i:k]))
         i = k
+
+
+def _journal(d: dict) -> str:
+    """The journal to print: the registered ISO 4 form (ADR-0005), else the
+    stored journalAbbreviation, else "" (keep Zotero's full title). An LTWA
+    rule candidate never replaces a stored value."""
+    want = journals.check(d)
+    if want and want.source == journals.REGISTERED:
+        return want.value
+    return (d.get("journalAbbreviation") or "").strip()
 
 
 def _revtex(entry: str, data: dict) -> str:
