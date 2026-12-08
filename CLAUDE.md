@@ -126,8 +126,8 @@ schema, then raise the constant in a release.
   key, which is the purpose of the command. Entries are fetched unparsed over the Web
   API on purpose; do not replace this with pyzotero's `format='bibtex'`, which parses
   and reformats entries through bibtexparser. `--revtex` edits fields in place (it drops
-  some, replaces `journal`, appends the eprint) and leaves the text of every other field
-  as Zotero wrote it.
+  some, replaces `journal`, takes `year` and `month` from an `issue-date:` Extra line,
+  appends the eprint) and leaves the text of every other field as Zotero wrote it.
 - Tag conventions are data and code, not prose. Users supply `conventions.toml` (see
   `conventions.example.toml`); `zotkit.core.lint_tags` enforces it in `create` and
   `tag`. Do not add a convention rule that exists only in documentation.
