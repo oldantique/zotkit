@@ -95,7 +95,8 @@ zotkit export --key AB12CD34 EF56GH78          # to stdout
 zotkit export --key AB12CD34 -o refs.bib       # or to a file
 zotkit export < keys.txt                       # keys on stdin, one per line
 zotkit export --key AB12CD34 -o refs.bib --revtex   # for a RevTeX/apsrev4-2 paper
-#   --revtex adds eprint/archivePrefix from the item's arXiv id, writes the abbreviated
+#   --revtex adds eprint/archivePrefix from the item's arXiv id, takes year/month from an
+#   `issue-date:` Extra line (the year `cite` prints), writes the abbreviated
 #   journal, and drops note (Zotero fills it from Extra: stamps and working notes that
 #   would print in the reference list), abstract, keywords, language (breaks RevTeX
 #   without babel), copyright, urldate, file. Accented letters in author/editor names

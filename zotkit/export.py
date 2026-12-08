@@ -20,7 +20,9 @@ bibtexparser (an extra dependency, and it reflows the output).
 
 `revtex=True` (`export --revtex`) cleans each entry for a printed reference
 list (checked against apsrev4-2): it adds `eprint`/`archivePrefix` from the
-item's arXiv id, writes the abbreviated journal (registered, else stored), and drops
+item's arXiv id, writes the abbreviated journal (registered, else stored), takes
+`year` and `month` from an `issue-date:` Extra line when there is one (the year
+`cite` prints; `date` often holds the earlier online-first date), and drops
 fields that pollute or break the build. `note` goes whole: Zotero builds it from
 Extra, a working field of machine stamps and private notes that apsrev would
 print, and `language` makes apsrev emit `\\selectlanguage`, which stops a
@@ -38,7 +40,7 @@ import unicodedata
 import httpx
 
 from . import __version__, journals, metadata
-from .enrich import _find_arxiv_id
+from .enrich import _ISSUE_DATE, _find_arxiv_id
 
 API_ROOT = "https://api.zotero.org"
 
@@ -143,6 +145,9 @@ def _split_fields(entry: str) -> tuple[str, list[tuple[str, str]], str] | None:
         i = k
 
 
+_MONTHS = "jan feb mar apr may jun jul aug sep oct nov dec".split()
+
+
 def _revtex(entry: str, data: dict) -> str:
     """`entry` cleaned for apsrev4-2 using the item's `data` (module
     docstring). Raises ExportError if the entry can't be split into fields."""
@@ -152,6 +157,8 @@ def _revtex(entry: str, data: dict) -> str:
     head, fields, tail = parts
     indent = "\t"
     out = []
+    issue = _ISSUE_DATE.search(data.get("extra") or "")
+    issue = issue[1] if issue else ""
     for name, text in fields:
         if name in _REVTEX_DROP:
             continue
@@ -163,6 +170,12 @@ def _revtex(entry: str, data: dict) -> str:
             text = f"{lead}journal = {{{j}}},"
         elif name in _NAME_FIELDS:
             text = _tex_names(text)
+        elif issue and name == "year":
+            text = f"{lead}year = {{{issue[:4]}}},"
+        elif issue and name == "month":
+            if not "01" <= issue[5:7] <= "12":
+                continue  # the online month does not belong to the issue year
+            text = f"{lead}month = {_MONTHS[int(issue[5:7]) - 1]},"
         if not text.rstrip().endswith(","):
             text += ","  # a field is about to follow it
         out.append(text)

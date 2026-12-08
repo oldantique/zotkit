@@ -317,7 +317,9 @@ RevTeX's apsrev4-2). An item with an arXiv id (an `arXiv:` Extra line, archiveID
 an arxiv.org url, or a `10.48550/arXiv.*` DOI) receives `eprint` and
 `archivePrefix = {arXiv}`, journal articles included, so the style prints
 "arXiv:<id>". `journal` becomes the registered ISO 4 abbreviation, otherwise the
-stored journalAbbreviation, otherwise it remains the full title. `note`,
+stored journalAbbreviation, otherwise it remains the full title. When an
+`issue-date:` line records the issue date, `year` and `month` are taken from it, so
+that the year agrees with `cite`. `note`,
 `abstract`, `keywords`, `language`, `copyright`, `urldate` and `file` are dropped.
 `note` is dropped entirely because Zotero builds it from Extra, which holds stamps
 and working notes that apsrev would print. `language` makes apsrev emit

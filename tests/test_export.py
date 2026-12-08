@@ -224,6 +224,22 @@ def test_revtex_journal_article(monkeypatch):
     assert text.rstrip().endswith("archivePrefix = {arXiv},\n}")
 
 
+def test_revtex_issue_date_sets_year_and_month(monkeypatch):
+    """`date` holds the online-first date; the printed year is the issue's, as
+    in `cite`. Without a month in the line, the online month is dropped."""
+    for line, month in (("issue-date: 2021-02", "\tmonth = feb,\n"),
+                        ("issue-date: 2021", None)):
+        data = dict(PRA_DATA, extra=PRA_DATA["extra"] + "\n" + line)
+        text, failed = _revtex_export(monkeypatch, {
+            "AAAA1111": JsonResponse(PRA, data)}, ["AAAA1111"])
+        assert failed == []
+        assert "\tyear = {2021},\n" in text and "2020" not in text
+        if month:
+            assert month in text
+        else:
+            assert "month" not in _fields(text)
+
+
 def test_revtex_preprint_takes_the_id_from_the_arxiv_doi(monkeypatch):
     text, failed = _revtex_export(monkeypatch, {
         "BBBB2222": JsonResponse(PREPRINT, PREPRINT_DATA)}, ["BBBB2222"])
