@@ -40,7 +40,6 @@ import unicodedata
 import httpx
 
 from . import __version__, journals, metadata
-from .enrich import _ISSUE_DATE, _find_arxiv_id
 
 API_ROOT = "https://api.zotero.org"
 
@@ -157,7 +156,7 @@ def _revtex(entry: str, data: dict) -> str:
     head, fields, tail = parts
     indent = "\t"
     out = []
-    issue = _ISSUE_DATE.search(data.get("extra") or "")
+    issue = metadata.ISSUE_DATE.search(data.get("extra") or "")
     issue = issue[1] if issue else ""
     for name, text in fields:
         if name in _REVTEX_DROP:
@@ -179,7 +178,7 @@ def _revtex(entry: str, data: dict) -> str:
         if not text.rstrip().endswith(","):
             text += ","  # a field is about to follow it
         out.append(text)
-    aid = _find_arxiv_id(data)
+    aid = metadata.item_arxiv_id(data)
     if aid:
         for name, value in (("eprint", metadata._bare(aid)),
                             ("archivePrefix", "arXiv")):

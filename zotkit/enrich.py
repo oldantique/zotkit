@@ -46,30 +46,6 @@ _PROTECTED = {"itemType", "title", "creators", "abstractNote", "extra",
               "tags", "collections", "relations",
               "key", "version", "dateAdded", "dateModified"}
 
-_ARXIV_IN_TEXT = re.compile(
-    r"arxiv:\s*((?:\d{4}\.\d{4,5}|[a-z-]+(?:\.[A-Z]{2})?/\d{7})(?:v\d+)?)",
-    re.IGNORECASE)
-_STAMP = re.compile(r"^abstract-source:\s*(\w+)", re.IGNORECASE | re.MULTILINE)
-
-
-def _find_arxiv_id(d: dict) -> str | None:
-    """arXiv identity of an item: archiveID, an `arXiv:` Extra line, an
-    arxiv.org url, or the id embedded in arXiv's own DataCite DOI."""
-    for text in (d.get("archiveID", ""), d.get("extra", "")):
-        m = _ARXIV_IN_TEXT.search(text)
-        if m:
-            return m.group(1)
-    if "arxiv.org/" in d.get("url", ""):
-        try:
-            return md.arxiv_id(d["url"])
-        except md.MetadataError:
-            pass
-    doi = (d.get("DOI") or "").strip()
-    if doi.lower().startswith("10.48550/arxiv."):
-        return doi[len("10.48550/arxiv."):]
-    return None
-
-
 def _norm(s: str | None) -> str:
     return re.sub(r"\s+", " ", s or "").strip().casefold()
 
@@ -120,7 +96,7 @@ def _fetch_authoritative(d: dict, doi_override: str | None = None
     disguised repository record behind it is an error rather than a quiet
     fall-through to arXiv: the user asked for that DOI's record."""
     doi = (doi_override or d.get("DOI") or "").strip()
-    aid = _find_arxiv_id(d)
+    aid = md.item_arxiv_id(d)
     if doi and not md.is_repository_doi(doi):
         auth = md.fetch_doi(doi)
         reason = md.repository_record_reason(auth)
@@ -250,7 +226,7 @@ def set_abstract(zot, key: str, text: str, source: str, *,
     if "abstractNote" not in d:
         raise md.MetadataError(
             f"{key} is a {d.get('itemType')} — it has no abstract field")
-    old_stamp = _STAMP.search(d.get("extra", ""))
+    old_stamp = md.ABSTRACT_SOURCE.search(d.get("extra", ""))
     replacing = bool(d.get("abstractNote") or old_stamp)
     if replacing and not force:
         have = (f"an abstract ({len(d['abstractNote'])} chars)"
@@ -268,9 +244,6 @@ def set_abstract(zot, key: str, text: str, source: str, *,
     zot.z.update_item(item)
     return {"key": key, "title": d.get("title", ""), "chars": len(text),
             "replaced": replacing}
-
-
-_ISSUE_DATE = re.compile(r"^issue-date:\s*(\d{4}(?:-\d{2}){0,2})", re.MULTILINE)
 
 
 def _plan_abbreviation(d: dict, p: dict[str, Any]) -> None:
@@ -346,8 +319,8 @@ def plan_enrich(zot, key: str, *, rebuild_record: bool = False,
     p["auth"], p["aid"], p["no_vor"] = auth, aid, no_vor
 
     # ---- abstract (stamp rules) ----
-    stamped = _STAMP.search(d.get("extra", ""))
-    auth_ab_src = (_STAMP.search(auth.get("extra", "")) or [None, None])[1]
+    stamped = md.ABSTRACT_SOURCE.search(d.get("extra", ""))
+    auth_ab_src = (md.ABSTRACT_SOURCE.search(auth.get("extra", "")) or [None, None])[1]
     if not d.get("abstractNote"):
         if stamped:
             p["notes"].append("NEEDS OWNER stale-stamp: abstract-source stamp "
@@ -412,11 +385,11 @@ def plan_enrich(zot, key: str, *, rebuild_record: bool = False,
             p["extra_lines"].append(f"arXiv: {aid}")
 
     # ---- issue-date line (journal records only, never preprints) ----
-    m = _ISSUE_DATE.search(auth.get("extra", ""))
+    m = md.ISSUE_DATE.search(auth.get("extra", ""))
     target = p["rebuild"] or d.get("itemType")
     date = auth.get("date", "") if p["rebuild"] else d.get("date") or auth.get("date", "")
     if (m and target in md.ISSUE_DATE_TYPES and m[1][:4] != date[:4]
-            and not _ISSUE_DATE.search(d.get("extra", ""))):
+            and not md.ISSUE_DATE.search(d.get("extra", ""))):
         p["extra_lines"].append(f"issue-date: {m[1]}")
 
     p["status"] = ("plan" if (p["fills"] or p["creators"] is not None

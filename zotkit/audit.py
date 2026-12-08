@@ -14,7 +14,7 @@ import re
 from typing import Any
 
 from . import journals
-from .enrich import _STAMP, _find_arxiv_id
+from .metadata import ABSTRACT_SOURCE, item_arxiv_id
 
 # top-level entries that aren't scholarly records
 _NON_SCHOLARLY = {"attachment", "note", "annotation"}
@@ -59,7 +59,7 @@ def has_identifier(d: dict) -> bool:
     """A DOI, an arXiv id, an ISBN (books, theses, reports, …) or a patent
     number: whatever identifies an item of its type."""
     return any((d.get(f) or "").strip() for f in ("DOI", "ISBN", "patentNumber")) \
-        or bool(_find_arxiv_id(d))
+        or bool(item_arxiv_id(d))
 
 
 def audit(zot) -> dict[str, Any]:
@@ -93,7 +93,7 @@ def audit(zot) -> dict[str, Any]:
             continue
         keys.append(key)
         abstract = d.get("abstractNote", "")
-        stamped = bool(_STAMP.search(d.get("extra", "")))
+        stamped = bool(ABSTRACT_SOURCE.search(d.get("extra", "")))
         if not abstract:
             buckets["missing-abstract"].append(key)
         if not has_identifier(d):

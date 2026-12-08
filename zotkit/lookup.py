@@ -12,7 +12,6 @@ from __future__ import annotations
 import re
 
 from . import metadata as md
-from .enrich import _ARXIV_IN_TEXT
 
 _DOI_IN_EXTRA = re.compile(r"^DOI:\s*(10\.\S+)", re.IGNORECASE | re.MULTILINE)
 _ARXIV_DOI = "10.48550/arxiv."
@@ -50,7 +49,7 @@ def item_ids(d: dict) -> set[tuple[str, str]]:
         else:
             out.add(("doi", doi))
     for text in (d.get("archiveID", ""), d.get("extra", "")):
-        out.update(("arxiv", _norm_arxiv(m)) for m in _ARXIV_IN_TEXT.findall(text))
+        out.update(("arxiv", _norm_arxiv(m)) for m in md.ARXIV_IN_TEXT.findall(text))
     if "arxiv.org/" in d.get("url", ""):
         try:
             out.add(("arxiv", _norm_arxiv(md.arxiv_id(d["url"]))))

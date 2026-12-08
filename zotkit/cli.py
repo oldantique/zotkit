@@ -104,8 +104,8 @@ def _identifier(d: dict) -> str:
     doi = (d.get("DOI") or "").strip()
     if doi:
         return doi
-    from .enrich import _find_arxiv_id
-    aid = _find_arxiv_id(d)
+    from .metadata import item_arxiv_id
+    aid = item_arxiv_id(d)
     return f"arXiv:{aid}" if aid else "—"
 
 

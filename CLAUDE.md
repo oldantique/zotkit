@@ -100,7 +100,8 @@ schema, then raise the constant in a release.
 - `zotkit/metadata.py`: fetchers that turn an identifier into item JSON (arXiv,
   CrossRef, DataCite) and the open-access lookup and download (Unpaywall). All request
   pacing is in its `_get` (one interval per host); never add delays or retry logic in
-  callers.
+  callers. It also holds the readers of the Extra lines that the fetchers write
+  (`arXiv:`, `abstract-source:`, `issue-date:`), which every other module uses.
 - `zotkit/enrich.py`: completion of existing items in place. The main invariant is that
   the item key never changes. The merge policy (fill only empty fields, the creator
   prefix rule, append-only Extra, the abstract-source stamp) is documented in the module

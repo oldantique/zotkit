@@ -187,6 +187,32 @@ def _add_extra(item: dict, line: str) -> None:
     item["extra"] = f"{item['extra']}\n{line}" if item.get("extra") else line
 
 
+# The Extra lines that the fetchers below write, and how they are read back.
+ARXIV_IN_TEXT = re.compile(
+    r"arxiv:\s*((?:\d{4}\.\d{4,5}|[a-z-]+(?:\.[A-Z]{2})?/\d{7})(?:v\d+)?)",
+    re.IGNORECASE)
+ABSTRACT_SOURCE = re.compile(r"^abstract-source:\s*(\w+)", re.IGNORECASE | re.MULTILINE)
+ISSUE_DATE = re.compile(r"^issue-date:\s*(\d{4}(?:-\d{2}){0,2})", re.MULTILINE)
+
+
+def item_arxiv_id(d: dict) -> str | None:
+    """arXiv identity of an item: archiveID, an `arXiv:` Extra line, an
+    arxiv.org url, or the id embedded in arXiv's own DataCite DOI."""
+    for text in (d.get("archiveID", ""), d.get("extra", "")):
+        m = ARXIV_IN_TEXT.search(text)
+        if m:
+            return m.group(1)
+    if "arxiv.org/" in d.get("url", ""):
+        try:
+            return arxiv_id(d["url"])
+        except MetadataError:
+            pass
+    doi = (d.get("DOI") or "").strip()
+    if doi.lower().startswith("10.48550/arxiv."):
+        return doi[len("10.48550/arxiv."):]
+    return None
+
+
 def _person(name: str) -> dict:
     """Split a display name into first/last on the final space; single-token
     names go in lastName alone (matches Zotero's single-field mode)."""

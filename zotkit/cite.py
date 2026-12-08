@@ -12,7 +12,7 @@ from __future__ import annotations
 import re
 
 from . import journals
-from .enrich import _ISSUE_DATE, _find_arxiv_id
+from .metadata import ISSUE_DATE, item_arxiv_id
 
 
 def _surname(c: dict) -> str:
@@ -30,7 +30,7 @@ def authors(creators: list[dict]) -> str:
 
 
 def year(d: dict) -> str:
-    m = _ISSUE_DATE.search(d.get("extra", ""))
+    m = ISSUE_DATE.search(d.get("extra", ""))
     if m:
         return m[1][:4]
     m = re.search(r"\b(\d{4})\b", d.get("date", ""))
@@ -54,7 +54,7 @@ def short(d: dict) -> str:
         if page:
             body = f"{body}, {page}" if body else page
     elif t == "preprint":
-        aid = _find_arxiv_id(d)
+        aid = item_arxiv_id(d)
         body = ("arXiv:" + re.sub(r"v\d+$", "", aid) if aid
                 else d.get("repository") or d.get("title", ""))
     elif t == "conferencePaper":
