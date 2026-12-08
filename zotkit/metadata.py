@@ -268,11 +268,18 @@ REPOSITORY_DOI_PREFIXES = (
 _REPOSITORY_CONTAINERS = {"ssrn electronic journal"}
 
 
+_DOI_PREFIX = re.compile(r"^(https?://(dx\.)?doi\.org/|doi:\s*)", re.IGNORECASE)
+
+
+def bare_doi(doi: str | None) -> str:
+    """`doi` without a doi.org URL or `doi:` prefix; its case is kept."""
+    return _DOI_PREFIX.sub("", (doi or "").strip())
+
+
 def is_repository_doi(doi: str) -> bool:
     """Layer 1: True if the DOI's prefix belongs to a preprint repository."""
-    doi = re.sub(r"^(https?://(dx\.)?doi\.org/|doi:)", "", (doi or "").strip(),
-                 flags=re.IGNORECASE).lower()
-    return doi.startswith(tuple(p.lower() for p in REPOSITORY_DOI_PREFIXES))
+    return bare_doi(doi).lower().startswith(
+        tuple(p.lower() for p in REPOSITORY_DOI_PREFIXES))
 
 
 def repository_record_reason(item: dict) -> str | None:
@@ -381,14 +388,6 @@ def fetch_arxiv_batch(ids_or_urls: list[str]) -> list[dict]:
     return results
 
 
-def fetch_arxiv(id_or_url: str) -> tuple[dict, str]:
-    """arXiv export API → (item dict, pdf url); raises on any failure."""
-    res = fetch_arxiv_batch([id_or_url])[0]
-    if res.get("error"):
-        raise MetadataError(res["error"])
-    return res["item"], res["pdf_url"]
-
-
 def download_pdf(url: str, dest, *, retry: bool = True) -> None:
     """Download a PDF to `dest`, refusing anything that isn't actually a PDF
     (a bot wall or login page answers 200 with HTML)."""
@@ -487,7 +486,7 @@ def fetch_doi(doi: str) -> dict:
     no record (theses, datasets, software, repository records). Unknown work
     types are an error. arXiv's own DataCite DOIs are refused: the arXiv path
     builds the better record (and does the version-of-record upgrade)."""
-    doi = re.sub(r"^(https?://(dx\.)?doi\.org/|doi:)", "", doi.strip(), flags=re.IGNORECASE)
+    doi = bare_doi(doi)
     m = _ARXIV_DOI.match(doi)
     if m:
         raise MetadataError(f"'{doi}' is arXiv's DOI for a preprint — use "

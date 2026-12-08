@@ -271,6 +271,16 @@ def has_field(d: dict) -> bool:
     return "journalAbbreviation" in d or d.get("itemType") == "journalArticle"
 
 
+def for_print(d: dict) -> str:
+    """The abbreviation to print for item data `d`: the registered form, else
+    the stored journalAbbreviation, else "". A candidate is never printed in
+    place of a stored value; callers choose what an empty answer falls back to."""
+    want = check(d)
+    if want and want.source == REGISTERED:
+        return want.value
+    return (d.get("journalAbbreviation") or "").strip()
+
+
 def check(d: dict, **kw) -> Abbrev | None:
     """The normaliser's answer for item data `d`, or None when the item has
     no such field or the normaliser has no opinion."""

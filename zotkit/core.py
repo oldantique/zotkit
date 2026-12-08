@@ -26,9 +26,6 @@ from pyzotero import zotero
 
 from .cache import KEY_CHUNK, cache_root, sync_listing
 
-ENV_VARS = ("ZOTKIT_ENV", "ZOT_ENV")
-
-
 class TagConventionError(ValueError):
     """Raised when tags violate the configured conventions."""
 
@@ -38,7 +35,7 @@ class TagConventionError(ValueError):
 def _env_candidates(path: str | os.PathLike | None = None) -> list[Path]:
     if path:
         return [Path(path)]
-    cands = [Path(os.environ[v]) for v in ENV_VARS if os.environ.get(v)]
+    cands = [Path(os.environ["ZOTKIT_ENV"])] if os.environ.get("ZOTKIT_ENV") else []
     cands.append(Path.cwd() / ".env")
     cands.append(Path.home() / ".config" / "zotkit" / "env")
     return cands

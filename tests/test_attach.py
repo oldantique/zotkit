@@ -3,7 +3,6 @@
 HTTP and the Zotero client are faked — no network, no live library. The Zotero
 Storage branch is tested here only against Zotero's documented responses; it
 still needs a manual check against a real storage library."""
-import hashlib
 import io
 import types
 import zipfile

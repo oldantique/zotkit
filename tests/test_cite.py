@@ -36,6 +36,18 @@ def test_without_an_opinion_the_stored_abbreviation_is_used():
     assert short(LAUGHLIN) == "Laughlin, Phys Rev Lett 50, 1395 (1983)"
 
 
+def test_a_candidate_never_prints_in_place_of_a_stored_abbreviation():
+    """A title that looks abbreviated is only a candidate (ADR-0005): the
+    stored value is printed, as in `export --revtex`."""
+    d = dict(LAUGHLIN, publicationTitle="Appl. Phys. Lett.", journalAbbreviation="APL")
+    assert short(d) == "Laughlin, APL 50, 1395 (1983)"
+
+
+def test_without_a_stored_abbreviation_the_full_title_is_printed():
+    d = dict(LAUGHLIN, journalAbbreviation="")
+    assert short(d) == "Laughlin, Physical Review Letters 50, 1395 (1983)"
+
+
 def test_issue_year_beats_the_online_date():
     d = dict(LAUGHLIN, date="2022-12-20", extra="arXiv: 2201.1\nissue-date: 2023-01")
     assert short(d).endswith("(2023)")

@@ -327,8 +327,7 @@ def plan_enrich(zot, key: str, *, rebuild_record: bool = False,
                          "rebuild": None, "notes": [], "abstract_source": None}
 
     if doi:
-        doi = re.sub(r"^(https?://(dx\.)?doi\.org/|doi:)", "", doi.strip(),
-                     flags=re.IGNORECASE)
+        doi = md.bare_doi(doi)
         why = _supplied_doi_refusal(d, doi)
         if why:
             raise md.MetadataError(f"NEEDS OWNER: {why}; nothing changed")

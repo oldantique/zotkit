@@ -1,7 +1,6 @@
 """Offline tests for tag linting — in particular that lint_tags accepts both
 plain-string tags and Zotero's native {"tag": ...} dict shape (a --file JSON
 using the API's own format used to crash with AttributeError)."""
-import pytest
 
 from zotkit.core import Conventions, _tag_strings, lint_tags
 

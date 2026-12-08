@@ -7,8 +7,6 @@
 **Headless Zotero library management without the desktop app. zotkit is built for AI
 agents and scripts and ships with an [agent skill](skills/zotkit/SKILL.md).**
 
-**English** | [简体中文](README.zh-CN.md)
-
 "Headless" means that zotkit never needs the Zotero app, or any window, to be open. It
 is a Python library and CLI that communicates directly with the
 [Zotero Web API](https://www.zotero.org/support/dev/web_api/v3/start), so you can
@@ -291,8 +289,8 @@ file is too specific to individual projects to belong in zotkit.
 
 `zotkit cite K [K …]` prints one short citation per key, e.g.
 `Laughlin, Phys. Rev. Lett. 50, 1395 (1983)`. It shows the first author's surname
-(`A & B` for two authors, `A et al.` for more), the ISO 4 journal from the
-normaliser above (otherwise the stored abbreviation), volume, first page or article
+(`A & B` for two authors, `A et al.` for more), the registered ISO 4 abbreviation of
+the journal (otherwise the stored abbreviation, otherwise the full title), volume, first page or article
 number, and the issue year when an `issue-date:` line records one. Preprints are cited
 as `Author, arXiv:<id> (year)`. Keys can also be given on stdin. The command is
 read-only and local: it uses the cached listing and makes no CrossRef request. An

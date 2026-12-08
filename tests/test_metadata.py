@@ -129,6 +129,7 @@ def test_repository_doi_normalization():
     assert md.is_repository_doi("10.2139/SSRN.999")
     assert md.is_repository_doi("https://doi.org/10.2139/ssrn.1")
     assert md.is_repository_doi("doi:10.1101/x")
+    assert md.bare_doi(" doi: 10.1103/PhysRevLett.50.1395 ") == "10.1103/PhysRevLett.50.1395"
 
 
 # ---------- layer 2: record-level disguise guard ----------

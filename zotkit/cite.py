@@ -2,9 +2,10 @@
 `Laughlin, Phys. Rev. Lett. 50, 1395 (1983)`.
 
 Local: built from the cached library listing, never from CrossRef. The
-journal comes from zotkit.journals (the same normaliser create/enrich write
-with), and the year is the issue year when an `issue-date:` Extra line
-records one — `date` often holds the earlier online-first date.
+journal is the registered ISO 4 form, else the stored abbreviation, else the
+full title (zotkit.journals.for_print), and the year is the issue year when an
+`issue-date:` Extra line records one — `date` often holds the earlier
+online-first date.
 """
 from __future__ import annotations
 
@@ -37,10 +38,7 @@ def year(d: dict) -> str:
 
 
 def journal(d: dict) -> str:
-    want = journals.check(d)
-    if want:
-        return want.value
-    return (d.get("journalAbbreviation") or d.get("publicationTitle") or "").strip()
+    return journals.for_print(d) or (d.get("publicationTitle") or "").strip()
 
 
 def first_page(pages: str) -> str:

@@ -143,16 +143,6 @@ def _split_fields(entry: str) -> tuple[str, list[tuple[str, str]], str] | None:
         i = k
 
 
-def _journal(d: dict) -> str:
-    """The journal to print: the registered ISO 4 form (ADR-0005), else the
-    stored journalAbbreviation, else "" (keep Zotero's full title). An LTWA
-    rule candidate never replaces a stored value."""
-    want = journals.check(d)
-    if want and want.source == journals.REGISTERED:
-        return want.value
-    return (d.get("journalAbbreviation") or "").strip()
-
-
 def _revtex(entry: str, data: dict) -> str:
     """`entry` cleaned for apsrev4-2 using the item's `data` (module
     docstring). Raises ExportError if the entry can't be split into fields."""
@@ -167,7 +157,7 @@ def _revtex(entry: str, data: dict) -> str:
             continue
         lead = text[:len(text) - len(text.lstrip())]
         indent = lead.lstrip("\r\n") or indent
-        j = _journal(data) if name == "journal" else ""
+        j = journals.for_print(data) if name == "journal" else ""
         if j and j != (data.get("publicationTitle") or "").strip():
             j = _SPECIALS.sub(r"\\\1", j)
             text = f"{lead}journal = {{{j}}},"

@@ -14,13 +14,12 @@ import re
 from . import metadata as md
 from .enrich import _ARXIV_IN_TEXT
 
-_DOI_PREFIX = re.compile(r"^(https?://(dx\.)?doi\.org/|doi:\s*)", re.IGNORECASE)
 _DOI_IN_EXTRA = re.compile(r"^DOI:\s*(10\.\S+)", re.IGNORECASE | re.MULTILINE)
 _ARXIV_DOI = "10.48550/arxiv."
 
 
 def _norm_doi(s: str) -> str:
-    return _DOI_PREFIX.sub("", s.strip()).lower()
+    return md.bare_doi(s).lower()
 
 
 def _norm_arxiv(aid: str) -> str:
