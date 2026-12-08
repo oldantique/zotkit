@@ -136,3 +136,139 @@ def test_all_keys_failing_yields_header_only_text(monkeypatch):
     text, failed = export.export_bibtex(_zot(), ["X1", "X2"])
     assert text == export.HEADER + "\n" and failed == ["X1", "X2"]
     assert "@" not in text
+
+
+# ---------- --revtex ----------
+# Generic fixtures in the shape Zotero's server-side translator produces.
+
+PRA = """
+@article{doe_example_2020,
+\ttitle = {An {Example} result, with commas},
+\tvolume = {101},
+\tissn = {2469-9926},
+\turl = {https://doi.org/10.1103/physreva.101.012345},
+\tdoi = {10.1103/PhysRevA.101.012345},
+\tabstract = {We show {braces}, commas, and \\$x\\$ survive},
+\tlanguage = {en},
+\tnumber = {1},
+\tjournal = {Physical Review A},
+\tpublisher = {American Physical Society (APS)},
+\tauthor = {Doe, Jane and Roe, Richard},
+\tmonth = jan,
+\tyear = {2020},
+\tnote = {abstract-source: arxiv
+arXiv: 1912.01234v2},
+\tkeywords = {field:quantum},
+\tpages = {012345},
+}
+"""
+PRA_DATA = {"itemType": "journalArticle", "publicationTitle": "Physical Review A",
+            "journalAbbreviation": "Phys. Rev. A",
+            "extra": "abstract-source: arxiv\narXiv: 1912.01234v2"}
+
+PREPRINT = """
+@misc{doe_preprint_2021,
+\ttitle = {A {Preprint}},
+\turl = {http://arxiv.org/abs/2101.00001},
+\tdoi = {10.48550/arXiv.2101.00001},
+\tabstract = {Text.},
+\tpublisher = {arXiv},
+\tauthor = {Doe, Jane},
+\tmonth = jan,
+\tyear = {2021},
+\tnote = {abstract-source: arxiv},
+\tkeywords = {field:quantum},
+}
+"""
+PREPRINT_DATA = {"itemType": "preprint", "DOI": "10.48550/arXiv.2101.00001",
+                 "extra": "abstract-source: arxiv"}
+
+
+class JsonResponse(FakeResponse):
+    def __init__(self, bibtex, data, status_code=200):
+        super().__init__(status_code)
+        self._j = {"key": "x", "bibtex": bibtex, "data": data}
+
+    def json(self):
+        return self._j
+
+
+def _revtex_export(monkeypatch, mapping, keys, calls=None):
+    monkeypatch.setattr(httpx, "get", _fake_get(mapping, calls))
+    return export.export_bibtex(_zot(), keys, revtex=True)
+
+
+def _fields(text):
+    return {ln.split("=")[0].strip() for ln in text.splitlines()
+            if ln.startswith("\t") and "=" in ln}
+
+
+def test_revtex_journal_article(monkeypatch):
+    calls = []
+    text, failed = _revtex_export(monkeypatch, {
+        "AAAA1111": JsonResponse(PRA, PRA_DATA)}, ["AAAA1111"], calls)
+    assert failed == []
+    assert calls[0][1] == {"format": "json", "include": "data,bibtex"}
+    assert "@article{AAAA1111," in text
+    assert "\teprint = {1912.01234},\n" in text          # version dropped
+    assert "\tarchivePrefix = {arXiv},\n" in text
+    assert "\tjournal = {Phys. Rev. A},\n" in text
+    f = _fields(text)
+    assert not f & {"note", "abstract", "keywords", "language"}
+    assert "abstract-source" not in text
+    # what isn't cleaned is byte-identical, in Zotero's order
+    for line in ("\ttitle = {An {Example} result, with commas},",
+                 "\tmonth = jan,", "\tpages = {012345},",
+                 "\tdoi = {10.1103/PhysRevA.101.012345},"):
+        assert line in text
+    assert text.rstrip().endswith("archivePrefix = {arXiv},\n}")
+
+
+def test_revtex_preprint_takes_the_id_from_the_arxiv_doi(monkeypatch):
+    text, failed = _revtex_export(monkeypatch, {
+        "BBBB2222": JsonResponse(PREPRINT, PREPRINT_DATA)}, ["BBBB2222"])
+    assert failed == []
+    assert "@misc{BBBB2222," in text
+    assert "\teprint = {2101.00001},\n" in text
+    assert "note" not in _fields(text)
+
+
+def test_revtex_old_style_id_and_no_stored_abbreviation(monkeypatch):
+    bib = PRA.replace("Physical Review A", "Some Journal & Letters")
+    data = dict(PRA_DATA, publicationTitle="Some Journal & Letters",
+                journalAbbreviation="", extra="arXiv: nucl-th/0305090")
+    text, _ = _revtex_export(monkeypatch, {"K1": JsonResponse(bib, data)}, ["K1"])
+    assert "\teprint = {nucl-th/0305090},\n" in text
+    assert "\tjournal = {Some Journal & Letters},\n" in text  # Zotero's text, untouched
+
+
+def test_revtex_registered_form_wins_and_is_escaped(monkeypatch):
+    from zotkit import journals
+    monkeypatch.setattr(journals, "_registered",
+                        {"physical review a": "Phys. Rev. A & B"})
+    data = dict(PRA_DATA, journalAbbreviation="Phys Rev A")
+    text, _ = _revtex_export(monkeypatch, {"K1": JsonResponse(PRA, data)}, ["K1"])
+    assert "\tjournal = {Phys. Rev. A \\& B},\n" in text
+
+
+def test_revtex_item_without_arxiv_id_gets_no_eprint(monkeypatch):
+    data = dict(PRA_DATA, extra="")
+    text, _ = _revtex_export(monkeypatch, {"K1": JsonResponse(PRA, data)}, ["K1"])
+    assert "eprint" not in text and "archivePrefix" not in text
+    assert text.rstrip().endswith("\tpages = {012345},\n}")
+
+
+def test_revtex_unsplittable_entry_fails_that_key_only(monkeypatch, capsys):
+    broken = "@article{x,\n\ttitle = {unbalanced,\n}\n"
+    text, failed = _revtex_export(monkeypatch, {
+        "BAD00000": JsonResponse(broken, PRA_DATA),
+        "AAAA1111": JsonResponse(PRA, PRA_DATA)}, ["BAD00000", "AAAA1111"])
+    assert failed == ["BAD00000"]
+    assert "BAD00000" not in text and "@article{AAAA1111," in text
+    assert "BAD00000" in capsys.readouterr().err
+
+
+def test_revtex_output_parses_back_into_the_same_fields():
+    head, fields, tail = export._split_fields(export._revtex(PRA.strip(), PRA_DATA))
+    assert head == "@article{doe_example_2020," and tail.strip() == "}"
+    assert [n for n, _ in fields][-2:] == ["eprint", "archiveprefix"]

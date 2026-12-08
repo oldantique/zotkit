@@ -63,7 +63,8 @@ a release.
   `test_dedup.py` (dedup_maps/duplicate_key + skipped-meta keys),
   `test_show.py` (one-line format, attachment lines, sanitized errors, --verbose),
   `test_doctor.py` (schema version vs `SCHEMA_BASELINE`: ok / warn / unreachable),
-  `test_export.py` (_rekey + provenance header + faked HTTP),
+  `test_export.py` (_rekey + provenance header + faked HTTP + `--revtex`
+  cleaning: eprint, journal form, dropped fields, field splitting),
   `test_fetch.py` (attachment-key resolution, why-nothing-saved errors + exit 1),
   `test_oa_pdf.py` (`create --oa-pdf`: Unpaywall lookup shapes, the stop rule —
   one attempt, no retry on 429, a bot wall's HTML is a refusal, a refusal ends
@@ -133,7 +134,9 @@ a release.
 - `zotkit/export.py` — BibTeX export. Cite keys are ALWAYS rewritten to the
   Zotero item key (that's the command's purpose); entries are fetched raw over
   the Web API on purpose — do not "simplify" to pyzotero's `format='bibtex'`,
-  which reparses/reflows entries through bibtexparser.
+  which reparses/reflows entries through bibtexparser. `--revtex` edits fields
+  in place (drop / replace `journal` / append eprint) and leaves every other
+  field's text as Zotero wrote it.
 - Tag conventions are **data + code**, not prose: users supply `conventions.toml`
   (see `conventions.example.toml`); `zotkit.core.lint_tags` enforces it in
   `create`/`tag`. Don't add convention rules that exist only in documentation.

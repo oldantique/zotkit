@@ -117,6 +117,7 @@ zotkit attach --key AB12CD34 --file paper.pdf    # single attach (any file type;
 zotkit fetch --key AB12CD34 --out downloads      # download attachments (same auto-detection)
 
 zotkit export --key AB12CD34 EF56GH78 -o refs.bib   # BibTeX; cite key = item key
+                                                    #   (--revtex: arXiv eprint, abbreviated journal, no note)
 
 zotkit tag AB12CD34 topic:qaoa prio:high    # validated against conventions.toml
 zotkit status AB12CD34 read                 # replaces the status: tag
@@ -305,6 +306,19 @@ one. Entries come raw off the Zotero Web API, preserving Zotero's field order, t
 indentation, and `month = jan` abbreviations — so the first textual diff against a
 file that went through bibtexparser (or any other reflowing tool) is large even
 when the entries are semantically identical. That's expected, not a bug.
+
+`--revtex` cleans the entries for a printed bibliography (checked against
+RevTeX's apsrev4-2). An item with an arXiv id (an `arXiv:` Extra line, archiveID,
+an arxiv.org url, or a `10.48550/arXiv.*` DOI) gets `eprint` and
+`archivePrefix = {arXiv}`, journal articles included, so the style prints
+"arXiv:<id>". `journal` becomes the form `zotkit cite` prints: the registered ISO 4
+abbreviation, else the stored journalAbbreviation, else the full title. `note`,
+`abstract`, `keywords`, `language`, `copyright`, `urldate` and `file` are dropped.
+`note` goes whole because Zotero builds it from Extra, which holds stamps and
+working notes that apsrev would print, and `language` makes apsrev emit
+`\selectlanguage`, which stops a RevTeX document that doesn't load babel. Every
+other field stays as Zotero wrote it. `primaryClass` is not added: items don't
+store the arXiv category.
 
 `zotkit fetch` still defaults to `./downloads` and prints the absolute path of every
 file it saves. If you omit `--out` while the current directory sits inside a git

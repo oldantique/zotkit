@@ -114,6 +114,9 @@ zotkit fetch --key AB12CD34 --out downloads   # 下载 PDF(不给 --out 时默�
 zotkit export --key AB12CD34 EF56GH78 -o refs.bib
                                          # 导出 BibTeX(cite key 一律改写成
                                          #   Zotero item key;key 也可从 stdin 逐行给)
+                                         #   加 --revtex:给 RevTeX/apsrev4-2 用——补
+                                         #   eprint(arXiv 号)、期刊用缩写,去掉 note
+                                         #   (Extra 内容)/abstract/keywords/language 等
 zotkit tag AB12CD34 topic:qaoa           # 打标签
 zotkit status AB12CD34 read              # 阅读状态 to-read / reading / read
 zotkit move AB12CD34 "Algorithms"        # 移动分类

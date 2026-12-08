@@ -110,7 +110,8 @@ zotkit fetch --key KEY --out downloads   # prefer an explicit --out OUTSIDE any 
                                      #   KEY may be an attachment key (fetches that
                                      #   file, notes the parent); nothing saved ->
                                      #   reason on stderr + exit 1
-zotkit export --key K [K...] [-o refs.bib]   # BibTeX; cite key = Zotero item key
+zotkit export --key K [K...] [-o refs.bib] [--revtex]   # BibTeX; cite key = Zotero item key;
+                                            #   --revtex: arXiv eprint, abbreviated journal, no note/abstract
 zotkit tag KEY topic:foo | zotkit status KEY read | zotkit move KEY "Collection"
 zotkit backup | zotkit lint tag...
 ```

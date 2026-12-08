@@ -17,6 +17,14 @@ from.
 The raw BibTeX comes from the Web API (`?format=bibtex`) over httpx rather than
 through pyzotero's bibtex path, which parses and re-serialises the entries via
 bibtexparser (an extra dependency, and it reflows the output).
+
+`revtex=True` (`export --revtex`) cleans each entry for a printed reference
+list (checked against apsrev4-2): it adds `eprint`/`archivePrefix` from the
+item's arXiv id, writes the abbreviated journal `zotkit cite` prints, and drops
+fields that pollute or break the build. `note` goes whole: Zotero builds it from
+Extra, a working field of machine stamps and private notes that apsrev would
+print, and `language` makes apsrev emit `\\selectlanguage`, which stops a
+RevTeX document without babel. Every other field stays as Zotero wrote it.
 """
 from __future__ import annotations
 
@@ -25,7 +33,9 @@ import sys
 
 import httpx
 
-from . import __version__
+from . import __version__, metadata
+from .cite import journal as _journal
+from .enrich import _find_arxiv_id
 
 API_ROOT = "https://api.zotero.org"
 
@@ -47,13 +57,98 @@ def _rekey(entry: str, key: str) -> str:
     return _HEADER_RE.sub(lambda m: m.group(1) + key + m.group(3), entry, count=1)
 
 
-def fetch_bibtex(zot, key: str, *, timeout: float = 30.0) -> str:
+# Fields `revtex` removes: noise in a printed bibliography, or (`language`,
+# `note`) things apsrev4-2 turns into a build error or prints verbatim.
+_REVTEX_DROP = frozenset({"note", "abstract", "keywords", "language",
+                          "copyright", "urldate", "file",
+                          "eprint", "archiveprefix"})  # re-added from the item
+_FIELD_NAME = re.compile(r"\s*([A-Za-z][\w-]*)\s*=\s*")
+_SPECIALS = re.compile(r"([&%$#_])")
+
+
+def _split_fields(entry: str) -> tuple[str, list[tuple[str, str]], str] | None:
+    """Split one `@type{key, name = value, … }` entry into (header through the
+    first comma, [(name, original field text)], closing text). Values may be
+    brace-delimited (balanced, possibly spanning lines), quoted, or bare
+    (`month = sep`). None if the entry doesn't have that shape."""
+    m = _HEADER_RE.match(entry)
+    if not m:
+        return None
+    i, n, fields = m.end(), len(entry), []
+    while True:
+        j = i
+        while j < n and entry[j] in " \t\r\n,":
+            j += 1
+        if j < n and entry[j] == "}":
+            return entry[:m.end()], fields, entry[i:]
+        f = _FIELD_NAME.match(entry, j)
+        if not f:
+            return None
+        k = f.end()
+        if k < n and entry[k] == "{":
+            depth = 0
+            while k < n:
+                depth += {"{": 1, "}": -1}.get(entry[k], 0)
+                k += 1
+                if depth == 0:
+                    break
+            if depth:
+                return None
+        elif k < n and entry[k] == '"':
+            k = entry.find('"', k + 1)
+            if k < 0:
+                return None
+            k += 1
+        else:
+            while k < n and entry[k] not in ",}\n":
+                k += 1
+        if k < n and entry[k] == ",":
+            k += 1
+        fields.append((f.group(1).lower(), entry[i:k]))
+        i = k
+
+
+def _revtex(entry: str, data: dict) -> str:
+    """`entry` cleaned for apsrev4-2 using the item's `data` (module
+    docstring). Raises ExportError if the entry can't be split into fields."""
+    parts = _split_fields(entry)
+    if parts is None:
+        raise ExportError("unexpected BibTeX shape; not exported")
+    head, fields, tail = parts
+    indent = "\t"
+    out = []
+    for name, text in fields:
+        if name in _REVTEX_DROP:
+            continue
+        lead = text[:len(text) - len(text.lstrip())]
+        indent = lead.lstrip("\r\n") or indent
+        j = _journal(data) if name == "journal" else ""
+        if j and j != (data.get("publicationTitle") or "").strip():
+            j = _SPECIALS.sub(r"\\\1", j)
+            text = f"{lead}journal = {{{j}}},"
+        elif not text.rstrip().endswith(","):
+            text += ","  # a field is about to follow it
+        out.append(text)
+    aid = _find_arxiv_id(data)
+    if aid:
+        for name, value in (("eprint", metadata._bare(aid)),
+                            ("archivePrefix", "arXiv")):
+            out.append(f"\n{indent}{name} = {{{value}}},")
+    return head + "".join(out) + tail
+
+
+def fetch_bibtex(zot, key: str, *, timeout: float = 30.0,
+                 with_data: bool = False):
     """Fetch one item's BibTeX from the Zotero Web API. Raises ExportError
-    (naming the key) on 404 or any other non-200 response."""
+    (naming the key) on 404 or any other non-200 response. With `with_data`,
+    one request returns (bibtex, item data) — `include=data,bibtex` carries
+    the same BibTeX text as `format=bibtex`."""
     lib_id = zot.env["ZOTERO_LIBRARY_ID"]
     lib_type = zot.env.get("ZOTERO_LIBRARY_TYPE", "user")
     url = f"{API_ROOT}/{lib_type}s/{lib_id}/items/{key}"
-    r = httpx.get(url, params={"format": "bibtex"},
+    params = ({"format": "json", "include": "data,bibtex"} if with_data
+              else {"format": "bibtex"})
+    r = httpx.get(url, params=params,
                   headers={"Zotero-API-Key": zot.env["ZOTERO_API_KEY"],
                            "Zotero-API-Version": "3"},
                   timeout=timeout)
@@ -61,21 +156,33 @@ def fetch_bibtex(zot, key: str, *, timeout: float = 30.0) -> str:
         raise ExportError(f"no item with key '{key}' in this library")
     if r.status_code != 200:
         raise ExportError(f"{key}: Zotero API returned {r.status_code}")
+    if with_data:
+        j = r.json()
+        return j.get("bibtex", ""), j.get("data", {})
     return r.text
 
 
-def export_bibtex(zot, keys) -> tuple[str, list[str]]:
+def export_bibtex(zot, keys, *, revtex: bool = False) -> tuple[str, list[str]]:
     """Return (bibtex text, failed keys) for `keys`, in the given order.
 
     The text always starts with the provenance HEADER line. Each entry's cite
     key is rewritten to the Zotero item key. Keys that could not be fetched
     are skipped and returned in the second element; the caller decides the
-    exit status."""
+    exit status. `revtex` cleans each entry for apsrev4-2 (module docstring)."""
     entries: list[str] = []
     failed: list[str] = []
     for key in keys:
         try:
-            raw = fetch_bibtex(zot, key)
+            if revtex:
+                raw, data = fetch_bibtex(zot, key, with_data=True)
+                raw = raw.strip()
+                if raw:
+                    try:
+                        raw = _revtex(raw, data)
+                    except ExportError as e:
+                        raise ExportError(f"{key}: {e}") from None
+            else:
+                raw = fetch_bibtex(zot, key)
         except ExportError as e:
             failed.append(key)
             print(f"error: {e}", file=sys.stderr)

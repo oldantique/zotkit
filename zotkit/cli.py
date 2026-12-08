@@ -476,6 +476,11 @@ def main(argv=None):
                    help="item keys (default: read them from stdin, one per line)")
     p.add_argument("-o", "--output", metavar="FILE",
                    help="write the BibTeX here instead of stdout")
+    p.add_argument("--revtex", action="store_true",
+                   help="clean entries for a printed bibliography (RevTeX/apsrev4-2): "
+                        "add eprint/archivePrefix from the arXiv id, abbreviated "
+                        "journal names, drop note/abstract/keywords/language/"
+                        "copyright/urldate/file")
 
     p = sub.add_parser("attach", help="attach a local file to an item (WebDAV or Zotero Storage)")
     p.add_argument("--key")
@@ -824,7 +829,7 @@ def main(argv=None):
             print("error: no item keys given (use --key K1 K2 … or pipe them on "
                   "stdin, one per line)", file=sys.stderr)
             return 1
-        text, failed = export_bibtex(zot, keys)
+        text, failed = export_bibtex(zot, keys, revtex=a.revtex)
         if a.output:
             Path(a.output).write_text(text, encoding="utf-8")
             print(f"wrote {len(keys) - len(failed)} entr(ies) -> {a.output}",
