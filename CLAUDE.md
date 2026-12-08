@@ -5,141 +5,127 @@ agent helping a user *use* zotkit on their library, read [AGENTS.md](AGENTS.md) 
 
 ## Scope
 
-This repo is the **Python package only** (headless Zotero Web-API + WebDAV CLI/library).
-The Zotero Reader plugin that once lived here moved out (ADR-0003) and is no longer
-maintained or linked (ADR-0006) — out of scope for this repo.
-Data conventions (version of record, abstract-source stamp) are documented in
-README — keep docs and code consistent with it.
+This repository contains the Python package only: a headless command-line tool and
+library for the Zotero Web API and WebDAV. The Zotero Reader plugin that was once here
+moved out (ADR-0003) and is no longer maintained or linked (ADR-0006); it is out of scope.
+The data conventions (version of record, abstract-source stamp) are documented in the
+README. Keep the documentation and the code consistent with it.
 
-## Cross-session routing
+## Maintenance
 
-- Crash/bug reports arriving directly from any session may be fixed and shipped
-  right away when the fix is behavior-preserving and tested — but notify the HQ
-  session (private zotero repo) in the same breath. Feature requests, CLI surface
-  changes, and anything touching conventions/policy need an HQ work order first.
-  Never name other sessions' confidential projects in public surfaces (commit
-  messages, release notes, issues) — "a downstream session" is enough.
+One session maintains this repository. It works from the owner's private library
+repository and verifies every change on a real library. A session started anywhere else
+reports defects and requests to the maintaining session. It may commit a crash fix here
+directly when the fix preserves behaviour and is tested, and it then informs the
+maintaining session at once. Changes to commands, flags or conventions are made by the
+maintaining session only.
+
+Public text (commit messages, release notes, issues, comments) never names another
+session's private project; "a downstream session" is sufficient.
 
 ## Releasing
 
-1. Bump the version in **both** `pyproject.toml` and `zotkit/__init__.py` (keep them equal).
-2. Update README "Limits & roadmap" / changelog notes if behavior changed.
-3. Commit, push to `main`.
-4. Create the GitHub release via REST — `gh release create` has given a spurious
-   scope error here, the API works:
+1. Set the new version in both `pyproject.toml` and `zotkit/__init__.py`; the two are
+   always equal.
+2. Update the README's "Limits & roadmap" section and any feature description that the
+   release changes.
+3. Commit and push to `main`. CI must pass.
+4. Create the GitHub release through the REST API (`gh release create` has returned a
+   spurious scope error here):
    `gh api repos/oldantique/zotkit/releases -X POST -f tag_name=vX.Y.Z -f name=vX.Y.Z -F body=@notes.md`
-   (draft the body in a file and leak-check it first; a release body is public)
-5. `.github/workflows/publish.yml` then publishes to PyPI automatically via
-   **Trusted Publishing** (no tokens anywhere). Tags are plain `vX.Y.Z`.
-6. Verify: `pipx run --spec zotkit==X.Y.Z --no-cache --pip-args="--no-cache-dir" zotkit --version`
-   once the publish run succeeds. Without `--no-cache-dir`, pip can reuse a stale
-   index and say "no matching distribution" for a version PyPI already serves. If
-   the publish fails (v0.9.0: Windows-only test), don't move the tag. Fix, release
-   the next patch version, and mark the failed release's body as not on PyPI.
-7. Close the GitHub issues the release shipped, with a comment naming the version.
+   Draft the body in a file and check it for private information first; a release body
+   is public. Tags have the form `vX.Y.Z`.
+5. `.github/workflows/publish.yml` then publishes to PyPI through Trusted Publishing; no
+   token is stored anywhere.
+6. When the publish run has succeeded, verify:
+   `pipx run --spec zotkit==X.Y.Z --no-cache --pip-args="--no-cache-dir" zotkit --version`
+   Without `--no-cache-dir`, pip can use a stale index and report "no matching
+   distribution" for a version that PyPI already serves. If the publish fails (v0.9.0:
+   a test that failed only on Windows), do not move the tag. Fix the cause, release the
+   next patch version, and state in the failed release's body that it is not on PyPI.
+7. Close the GitHub issues that the release resolves, each with a comment naming the
+   version.
 
-`SCHEMA_BASELINE` (`zotkit/core.py`) is the Zotero global-schema version the
-writes were last verified against; `doctor` warns past it. When it warns, verify
-create / enrich / attach on a temp item against the new schema, then bump it in
-a release.
+`SCHEMA_BASELINE` (`zotkit/core.py`) is the version of Zotero's global schema against
+which the writes were last verified; `doctor` warns when the schema is newer. After such
+a warning, verify `create`, `enrich` and `attach` on a temporary item against the new
+schema, then raise the constant in a release.
 
 ## Tests
 
-- `tests/` is the offline pytest suite, filed **by module, never by release**
-  (a file named after a version guarantees an archaeology layer per release):
-  `test_metadata.py` (abstract cleaner + two-layer version-of-record predicate
-  + `fetch_arxiv_batch` against a canned feed + the CrossRef → DataCite fallback
-  and its type/field mapping), `test_enrich.py` (`plan_enrich`
-  VoR gate, the `--doi` same-paper gate, the "source has no abstract" note + its
-  status invariant, `set_abstract` guard/force/stamp matrix), `test_audit.py` (bucketing, non-paper types, type-appropriate identifiers,
-  supplementary-PDF titles from real libraries),
-  `test_find.py` (--any/--abstract matching, hit annotations, snippet shape),
-  `test_lookup.py` (`find --id`: id parsing, every place an item carries an
-  identifier, one line per input), `test_journals.py` (ISO 4 normaliser: source
-  order, LTWA word rules on a fixture — never the real LTWA, candidates vs
-  registered forms), `test_cite.py` (short-citation format, issue year),
-  `test_cache.py` (version-map reconciliation: add/change/delete, chunking,
-  corrupt-file and disabled fallbacks),
-  `test_dedup.py` (dedup_maps/duplicate_key + skipped-meta keys),
-  `test_show.py` (one-line format, attachment lines, sanitized errors, --verbose),
-  `test_doctor.py` (schema version vs `SCHEMA_BASELINE`: ok / warn / unreachable),
-  `test_export.py` (_rekey + provenance header + faked HTTP + `--revtex`
-  cleaning: eprint, journal form, dropped fields, field splitting, TeX
-  accents in names + a real apsrev4-2 initials run, skipped without TeX),
-  `test_fetch.py` (attachment-key resolution, why-nothing-saved errors + exit 1),
-  `test_oa_pdf.py` (`create --oa-pdf`: Unpaywall lookup shapes, the stop rule —
-  one attempt, no retry on 429, a bot wall's HTML is a refusal, a refusal ends
-  that host's downloads for the run while other hosts go on),
-  `test_attach.py` (show's stored/missing/linked check without a download,
-  `attach --title` / `--verify` on both storage branches against faked HTTP),
-  `test_fetch_warning.py` (git-worktree detection on tmp repos), and
-  `test_lint.py` (lint_tags accepts both str and Zotero-native {"tag": ...}
-  shapes). Run with `pip install -e ".[dev]" && pytest`. pytest is a dev extra
-  only — runtime deps stay exactly pyzotero + httpx.
-- **Tests stay offline**: no network, no `.env`, no credentials, no live
-  library. Anything that needs those is a manual smoke step: read-only
-  `zotkit audit` against the real library, plus a create/`abstract` round-trip
-  on a temp item that is deleted (and confirmed 404) afterwards.
-- CI (`.github/workflows/ci.yml`) runs the suite on every push/PR across
-  ubuntu + windows × Python 3.11/3.13 — Windows is not optional (the v0.1.x
-  release-breaker was a Windows UTF-8 bug). `publish.yml` runs the same test
-  job before build, so release step 3 (push) now implies CI must be green;
-  a failing suite blocks the PyPI publish.
-- Still-open debt: the Zotero Storage attachment branch has no automated or
-  live test — manual verification only (see Hard constraints).
+- `tests/` is the offline pytest suite. A test file is named after the module or command
+  it tests, never after a release, and its docstring states what it covers. Run the suite
+  with `pip install -e ".[dev]" && pytest`. pytest is a development extra only; the
+  runtime dependencies remain exactly pyzotero and httpx.
+- Tests stay offline: no network, no `.env`, no credentials, no live library. Anything
+  that needs those is a manual step: a read-only `zotkit audit` against a real library,
+  and a `create` and `abstract` round trip on a temporary item that is deleted afterwards
+  (confirm that it returns 404).
+- `test_export.py` includes a real BibTeX run with apsrev4-2. It is skipped where TeX is
+  not installed, as in CI, so run it locally after a change to `--revtex`.
+- CI (`.github/workflows/ci.yml`) runs the suite on every push and pull request, on
+  Ubuntu and Windows with Python 3.11 and 3.13. Windows is required: a v0.1.x release
+  failed because of a UTF-8 error that occurs only there. `publish.yml` runs the same
+  test job before the build, so a failing suite blocks the PyPI publish.
+- Not yet covered: the Zotero Storage attachment branch has no automated test and no
+  test against a real library; it is verified by hand (see *Hard constraints*).
 
 ## Hard constraints
 
-- **Windows text IO**: every `open()` for text must pass `encoding="utf-8"`.
-  A v0.1.x release broke on Windows exactly this way.
-- **Never claim zotkit is the "only" WebDAV-write implementation** — zotero-mcp
-  shipped the same K.zip/K.prop upload in its v0.4–v0.5. Honest differentiators:
-  fully headless for every feature, purpose-built CLI, conventions-in-code, `doctor`,
-  the published format doc.
-- **Attachment storage has two branches**: the WebDAV branch is regression-tested
-  live; the Zotero Storage branch goes through pyzotero and has NOT been tested
-  against a real storage library — flag any change there for manual verification.
-- **Credentials**: never print, cat, echo, or commit a `.env` or API key/WebDAV
-  password, including a developer's local one.
+- **Text I/O on Windows:** every `open()` for text passes `encoding="utf-8"`. A v0.1.x
+  release failed on Windows for this reason.
+- **Never claim that zotkit is the only WebDAV-write implementation.** zotero-mcp
+  released the same `K.zip`/`K.prop` upload in its v0.4–v0.5. What distinguishes zotkit:
+  every feature works headless, a purpose-built command-line interface, conventions
+  enforced in code, `doctor`, and the published format document.
+- **Attachment storage has two branches.** The WebDAV branch is regression-tested
+  against a real server. The Zotero Storage branch goes through pyzotero and has not
+  been tested against a real storage library; any change there must be flagged for
+  manual verification.
+- **Credentials:** never print, cat, echo or commit a `.env` file, an API key or a
+  WebDAV password, including a developer's local one.
 
 ## Where things are
 
-- `docs/webdav-format.md` — the reverse-engineered WebDAV attachment format.
-  If you change the upload/download code, keep this doc in sync (it is itself
-  a headline feature of the repo).
-- `docs/adr/` — architecture decisions; add a numbered ADR for structural changes.
-- `zotkit/metadata.py` — identifier → item-JSON fetchers (arXiv/CrossRef). ALL
-  request pacing lives in its `_get` (per-host intervals) — never add sleeps or
-  retry logic in callers.
-- `zotkit/enrich.py` — in-place completion of existing items. Core invariant:
-  the item key never changes; merge policy (fill-empty-only, creator prefix
-  rule, append-only Extra, abstract-source stamp) is documented in its module
-  docstring and README → "Enriching existing items". A second invariant, easy
-  to break: `plan_enrich`'s `status` values feed the `--all`/`--missing`
-  summary counts and everything downstream reads them, so a *reporting-only*
-  finding (e.g. "the source has no abstract either") gets a note — never a new
-  status, bucket, or exit code.
-- `zotkit/cache.py` — local cache of whole-library listings, reconciled against
-  the server's `format=versions` map on every call (ADR-0004). Anything that needs
-  every top-level item/attachment/collection goes through `Zot.listing(kind)`,
-  never `z.everything(z.top())` directly. Invariant: a cached answer must be as
-  complete as a fresh one (`find`'s zero hits are trusted), so no TTL and no
-  serving stale data on error.
-- `zotkit/journals.py` — the one ISO 4 journal-abbreviation normaliser (ADR-0005),
-  used by create/enrich/audit/cite. Invariant: only a *registered* form (the
-  shipped `zotkit/data/journal_abbreviations.tsv`, or a user's `ZOTKIT_JOURNALS`)
-  may replace a stored value or count as verified; LTWA-rule output is a
-  candidate that only fills empty fields. The LTWA itself is never committed or
-  shipped (ISSN database rights) — tests use a hand-written fixture, and the
-  table holds registered forms only, never rule output.
-- `zotkit/export.py` — BibTeX export. Cite keys are ALWAYS rewritten to the
-  Zotero item key (that's the command's purpose); entries are fetched raw over
-  the Web API on purpose — do not "simplify" to pyzotero's `format='bibtex'`,
-  which reparses/reflows entries through bibtexparser. `--revtex` edits fields
-  in place (drop / replace `journal` / append eprint) and leaves every other
-  field's text as Zotero wrote it.
-- Tag conventions are **data + code**, not prose: users supply `conventions.toml`
-  (see `conventions.example.toml`); `zotkit.core.lint_tags` enforces it in
-  `create`/`tag`. Don't add convention rules that exist only in documentation.
-- `skills/zotkit/SKILL.md` — the end-user agent skill; update it when CLI
-  commands/flags change (it lists exact invocations).
+- `docs/webdav-format.md`: the WebDAV attachment format, derived by observation. It is
+  one of the repository's main features; update it whenever the upload or download code
+  changes.
+- `docs/adr/`: architecture decisions. A structural change gets a new numbered ADR; an
+  existing ADR is a record, and only its `Status:` line changes when it is superseded.
+- `zotkit/metadata.py`: fetchers that turn an identifier into item JSON (arXiv,
+  CrossRef, DataCite) and the open-access lookup and download (Unpaywall). All request
+  pacing is in its `_get` (one interval per host); never add delays or retry logic in
+  callers.
+- `zotkit/enrich.py`: completion of existing items in place. The main invariant is that
+  the item key never changes. The merge policy (fill only empty fields, the creator
+  prefix rule, append-only Extra, the abstract-source stamp) is documented in the module
+  docstring and in README, "Enriching existing items". A second invariant: the `status`
+  values of `plan_enrich` feed the summary counts of `--all` and `--missing`, and
+  everything downstream reads them. A finding that is only reported (for example "the
+  source has no abstract either") is therefore a note, never a new status, bucket or exit
+  code.
+- `zotkit/cache.py`: local cache of whole-library listings, reconciled with the server's
+  `format=versions` map on every call (ADR-0004). Anything that needs every top-level
+  item, attachment or collection goes through `Zot.listing(kind)`, never through
+  `z.everything(z.top())` directly. Invariant: a cached answer is as complete as a fresh
+  one (a `find` with zero hits is trusted), so there is no expiry time and no stale data
+  is served after an error.
+- `zotkit/journals.py`: the single ISO 4 journal-abbreviation normaliser (ADR-0005),
+  used by `create`, `enrich`, `audit` and `cite`. Invariant: only a registered form (the
+  shipped `zotkit/data/journal_abbreviations.tsv`, or a user's `ZOTKIT_JOURNALS`) may
+  replace a stored value or count as verified; output of the LTWA rules is a candidate
+  that fills only empty fields. The LTWA itself is never committed or shipped (ISSN
+  database rights): the tests use a hand-written fixture, and the table holds registered
+  forms only. New rows are inserted in place; the table is not re-sorted.
+- `zotkit/export.py`: BibTeX export. Cite keys are always rewritten to the Zotero item
+  key, which is the purpose of the command. Entries are fetched unparsed over the Web
+  API on purpose; do not replace this with pyzotero's `format='bibtex'`, which parses
+  and reformats entries through bibtexparser. `--revtex` edits fields in place (it drops
+  some, replaces `journal`, appends the eprint) and leaves the text of every other field
+  as Zotero wrote it.
+- Tag conventions are data and code, not prose. Users supply `conventions.toml` (see
+  `conventions.example.toml`); `zotkit.core.lint_tags` enforces it in `create` and
+  `tag`. Do not add a convention rule that exists only in documentation.
+- `skills/zotkit/SKILL.md`: the agent skill for end users. It lists exact invocations,
+  so update it whenever a command or flag changes, together with `README.md` and
+  `README.zh-CN.md`.
