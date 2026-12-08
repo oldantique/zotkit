@@ -132,5 +132,4 @@ schema, then raise the constant in a release.
   `conventions.example.toml`); `zotkit.core.lint_tags` enforces it in `create` and
   `tag`. Do not add a convention rule that exists only in documentation.
 - `skills/zotkit/SKILL.md`: the agent skill for end users. It lists exact invocations,
-  so update it whenever a command or flag changes, together with `README.md` and
-  `README.zh-CN.md`.
+  so update it whenever a command or flag changes, together with `README.md`.
